@@ -1,0 +1,89 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body {
+        font: 12px system-ui, sans-serif;
+        margin: 16px;
+      }
+      code {
+        background: #f3f3f3;
+        padding: 2px 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <h3>MC Figma Bridge</h3>
+    <p id="status">Connecting to local MCP bridge...</p>
+    <p>Expected endpoint: <code id="endpoint"></code></p>
+
+    <script>
+      const port = 3055;
+      const endpoint = `ws://localhost:${port}`;
+      const statusElement = document.getElementById("status");
+      document.getElementById("endpoint").textContent = endpoint;
+
+      let socket;
+      const pending = new Map();
+
+      function setStatus(text) {
+        statusElement.textContent = text;
+      }
+
+      function sendSocket(message) {
+        if (!socket || socket.readyState !== WebSocket.OPEN) {
+          return;
+        }
+
+        socket.send(JSON.stringify(message));
+      }
+
+      function connect() {
+        socket = new WebSocket(endpoint);
+
+        socket.addEventListener("open", () => {
+          setStatus("Connected. Keep this plugin running while using MCP tools.");
+          parent.postMessage({ pluginMessage: { type: "plugin-ready-request" } }, "*");
+        });
+
+        socket.addEventListener("message", (event) => {
+          const message = JSON.parse(event.data);
+
+          if (message.type === "command") {
+            pending.set(message.requestId, message);
+            parent.postMessage({ pluginMessage: message }, "*");
+          }
+        });
+
+        socket.addEventListener("close", () => {
+          setStatus("Disconnected. Retrying...");
+          setTimeout(connect, 1000);
+        });
+
+        socket.addEventListener("error", () => {
+          setStatus("Connection error. Is the MCP server running?");
+        });
+      }
+
+      window.onmessage = (event) => {
+        const message = event.data.pluginMessage;
+        if (!message) {
+          return;
+        }
+
+        if (message.type === "plugin-ready") {
+          sendSocket(message);
+          return;
+        }
+
+        if (message.type === "command-result" || message.type === "command-error") {
+          pending.delete(message.requestId);
+          sendSocket(message);
+        }
+      };
+
+      connect();
+    </script>
+  </body>
+</html>

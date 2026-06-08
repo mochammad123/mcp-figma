@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "mc-figma": {
+      "command": "node",
+      "args": [
+        "C:\\Users\\IT 13\\Documents\\FAISAL\\RND\\MCP\\mc-figma\\dist\\index.js"
+      ]
+    }
+  }
+}
